@@ -1,0 +1,108 @@
+input:
+  clinical_data:
+    enable: true
+    model_arch: ClinicalEncoderBaseline
+    input_dim: 22
+    hidden_dim: 128
+    output_dim: 16
+    dropout: 0.2
+    normalize_output: true
+
+  deep_features:
+    enable: true
+    model_feat: vit_s16
+
+    spatial_dims: 3
+    input_version: cropped_bbox_margin_20
+    input_channels: ["pre", "post_1", "post_1_minus_pre"]
+
+    model_arch: DeepEncoderBaseline
+    hidden_dim: 128
+    output_dim: 32
+    dropout: 0.2
+    normalize_output: true
+
+  trainable_backbone:
+    freeze_bn: false
+    expected_input_size: [64, 64, 48]
+
+  monai_vit:
+    pos_embed_type: sincos
+    qkv_bias: false
+    dropout_rate: 0.1
+  vit_s16:
+    patch_size: 16
+    hidden_size: 576
+    mlp_dim: 2304
+    num_heads: 8
+    num_layers: 8
+
+feature_fusion:
+  selected_model: DecisionLevelLogits
+
+  DecisionLevelLogits:
+    individual_has_same_dim: 64  # if not null, all individual dimensions will be set to this value
+    er_dim: 32
+    pr_dim: 32
+    her2_dim: 32
+    common_dim: 64
+    fused_dim: 32
+    dropout: 0.1
+    her2_has_common_dim: true
+
+  FeatureAggFusion:
+    individual_has_same_dim: 64  # if not null, all individual dimensions will be set to this value
+    er_dim: 32
+    pr_dim: 32
+    her2_dim: 32
+    common_dim: 64
+    aggregation: mean
+    fused_dim: 32
+    dropout: 0.1
+    her2_has_common_dim: true
+
+prediction_head:
+  selected_model: IndependentHead
+
+  IndependentHead:
+    independent_dim: 1
+    dropout: 0
+
+  DecisionLevelHead:
+    aggregation: mean
+
+trainer:
+  optim:
+    model_params:
+      type: adam
+      learning_rate: 5e-5
+      weight_decay: 1e-4
+
+  batch:
+    size: 8
+
+tasks:
+  use_running_stats: true
+  momentum: 0.98
+  eps: 1e-6
+
+  er:
+    enable: true
+    loss_weight: 1.0
+    loss:
+      type: bce_logits
+      pos_class_weight: 0.34  # ER-/ER+ ~ 150/439 ~ 0.34
+
+  pr:
+    enable: true
+    loss_weight: 1.0
+    loss:
+      type: bce_logits
+      pos_class_weight: 0.54  # PR-/PR+ ~ 207/383 ~ 0.54
+
+  her2:
+    enable: true
+    loss_weight: 1.0
+    loss:
+      type: bce_logits
+      pos_class_weight: 4.67  # HER2-/HER2+ ~ 486/104 ~ 4.67
